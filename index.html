@@ -1026,6 +1026,8 @@ const POIS = [
    hours:'10:30-21:30',transit:'距地铁将台站B口步行680m',sig:'2026必吃榜',reason:'营业 10:30-21:30 · 收录 10年 · 距地铁将台站B口步行680m',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p49',name:'湘极了·有料粉面馆(华堂·新辰汇店)',cat:'粉面馆',area:'校外',zone:'亚运村商圈',walk:236,walkM:17682,price:24,rating:4.0,taste:4.0,env:4.0,srv:3.9,reviews:100,revText:'100+',lng:116.42069,lat:39.98800,near:false,
    hours:'10:00-22:00',transit:'距地铁5号线惠新西街北口站B东北口步行240m',sig:'粉面馆',reason:'营业 10:00-22:00 · 距地铁5号线惠新西街北口站B东北口步行240m',sources:['大众点评'],date:'2026-11-29',approx:false},
+  {id:'p50',name:'麦当劳(定福庄东街餐厅)',cat:'西式快餐',area:'校外',zone:'定福庄',walk:6,walkM:420,price:null,rating:null,taste:null,env:null,srv:null,reviews:null,revText:null,lng:116.55430,lat:39.91125,near:true,
+   hours:'07:00-23:00',transit:'定福庄东街7号院2号楼 · 中蓝旁，距校门步行约6分钟',sig:'西式快餐 · 中蓝旁',reason:'营业 07:00-23:00 · 定福庄东街7号院2号楼 · 中蓝旁',sources:['门店实拍'],date:'2026-12-03',approx:false},
 ];
 
 /* ---------- 基础工具 ---------- */
@@ -1861,7 +1863,7 @@ function renderDetail(p){
   if (g === 'hot') tags.push('<span class="tag hot">高分热门</span>');
   if (g === 'hidden') tags.push('<span class="tag hidden">冷门宝藏</span>');
   if (g === 'nograde') tags.push('<span class="tag nograde">无评分彩蛋</span>');
-  tags.push(`<span class="tag price">¥${p.price}</span>`);
+  if (p.price != null) tags.push(`<span class="tag price">¥${p.price}</span>`);
   if (p.approx) tags.push('<span class="tag">坐标近似</span>');
 
   el.innerHTML = `
@@ -1884,7 +1886,7 @@ function renderDetail(p){
 
     <div class="d-grid">
       <div class="d-cell"><span>评论数</span><b>${p.reviews == null ? '—' : (p.revText || p.reviews)}</b></div>
-      <div class="d-cell"><span>人均</span><b>¥${p.price}</b></div>
+      <div class="d-cell"><span>人均</span><b>${p.price == null ? '—' : '¥' + p.price}</b></div>
     </div>
 
     <p class="d-sec">招牌</p>
@@ -1967,7 +1969,7 @@ function renderList(){
       <div class="li-main">
         <div class="li-top">
           <span class="li-name">${p.name}</span>
-          <span class="li-price">¥${p.price}</span>
+          <span class="li-price">${p.price == null ? '—' : '¥' + p.price}</span>
         </div>
         <div class="li-meta">
           <span>${p.rating == null ? '<em>无评分</em>' : p.rating.toFixed(1) + ' 分'}</span>
@@ -2062,7 +2064,7 @@ function rndCandidates(){
   let out = [];
   if (rndScope.outside){
     out = out.concat(POIS.filter(p =>
-      p.price <= rnd.budget && p.walk <= rnd.walk
+      (p.price == null || p.price <= rnd.budget) && (p.walk == null || p.walk <= rnd.walk)
       && (rnd.tags.size === 0 || tagsOf(p).some(t => rnd.tags.has(t)))
       && (!rndScope.maxM || p.walkM == null || p.walkM <= rndScope.maxM)));
   }
