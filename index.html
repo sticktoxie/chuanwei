@@ -1555,15 +1555,19 @@ function renderDistrictPois(){
   citySvg.insertBefore(layerGlow, layerEdge);
 })();
 function setVB(x, y, w){
-  vb.w = Math.min(Math.max(w, 1000 / MAXZ), 1000);
+  vb.w = Math.min(Math.max(w, 1000 / MAXZ), 1250);   /* 允许缩到整图外留白 */
   vb.h = vb.w * 0.7;
   vb.x = clampAxis(x, 0, vb.w, 1000);
   vb.y = clampAxis(y, 0, vb.h, 700);
   areaSvg.setAttribute('viewBox', vb.x.toFixed(1) + ' ' + vb.y.toFixed(1) + ' ' + vb.w.toFixed(1) + ' ' + vb.h.toFixed(1));
+  if (typeof areaFitMode === 'function') areaSvg.setAttribute('preserveAspectRatio', areaFitMode());
   if (view === 'area') campusZoomLabel();
 
 }
-function resetView(){ vb = {x:0, y:0, w:1000, h:700}; setVB(0, 0, 1000); }
+function resetView(){
+  /* 看全图：左右铺满卡片、上下留空（meet 由 areaFitMode 控制） */
+  vb = {x:0, y:0, w:1000, h:700}; setVB(0, 0, 1000);
+}
 function flyTo(px, py, zoom){
   const tw = 1000 / (zoom || 1.9), th = tw * 0.7;
   const from = {x:vb.x, y:vb.y, w:vb.w};
@@ -1630,7 +1634,7 @@ function zoomCanvasAt(clientX, clientY, factor){
   const loc = pt.matrixTransform(ctm.inverse());
   const cur = isArea ? vb : isDist ? dVB : cityVB;
   const minW = isArea ? 1000 / MAXZ : isDist ? CY.view.w / D_MAXZ : CITY_W / CITY_MAXZ;
-  const maxW = isArea ? 1000 : isDist ? CY.view.w / D_MINZ : CITY_W / CITY_MINZ;
+  const maxW = isArea ? 1250 : isDist ? CY.view.w / D_MINZ : CITY_W / CITY_MINZ;
   const nw = Math.min(Math.max(cur.w * factor, minW), maxW);
   const ratio = nw / cur.w;
   const nx = loc.x - (loc.x - cur.x) * ratio;
@@ -2336,10 +2340,15 @@ $('#scopeMask').addEventListener('click', e => { if (e.target.id === 'scopeMask'
 $('#mask').addEventListener('click', e => { if (e.target.id === 'mask') closeRandom(); });
 
 /* ---------- 移动端：地图铺满 ---------- */
+function areaFitMode(){
+  /* 桌面完整显示并留边；手机看全图时左右占满、上下留空，放大后铺满 */
+  if (!isMobile()) return 'xMidYMid meet';
+  return (typeof vb !== 'undefined' && vb.w >= 995) ? 'xMidYMid meet' : 'xMidYMid slice';
+}
 function applyMobileMapFit(){
   const m = isMobile();
-  /* 街区层是核心交互层：竖屏下按容器高度铺满，左右裁切 */
-  areaSvg.setAttribute('preserveAspectRatio', m ? 'xMidYMid slice' : 'xMidYMid meet');
+  /* 街区层是核心交互层：竖屏铺满，但看全图时优先整图可见 */
+  areaSvg.setAttribute('preserveAspectRatio', areaFitMode());
   distSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   citySvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   if (typeof view !== 'undefined' && view === 'area') setTimeout(campusZoomLabel, 80);
