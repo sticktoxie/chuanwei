@@ -3,6 +3,57 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* 启动进度条：分段节奏 + DOM 就绪即进入（不等图片），15 秒硬兜底 */
+(function(){
+  var seen = false;
+  try { seen = localStorage.getItem('cw_boot_seen') === '1'; } catch(_) {}
+  var steps = seen ? [[0,30],[600,55],[1500,90]] : [[0,14],[1000,26],[4000,52],[7000,90]];
+  var t0 = Date.now(), finished = false, domReady = (document.readyState !== 'loading');
+  function show(p){
+    var f = document.getElementById('bootFill'), tip = document.getElementById('bootTip');
+    if (!f) return;
+    f.style.width = p + '%';
+    if (tip) tip.textContent = (seen ? '正在载入… ' : '初次进入加载时间较长，请稍候… ') + p + '%';
+  }
+  function poll(){
+    if (finished) return;
+    var e = Date.now() - t0, c = 0;
+    for (var i = 0; i < steps.length; i++){ if (e >= steps[i][0]) c = steps[i][1]; }
+    var f = document.getElementById('bootFill');
+    var cur = parseInt((f && f.style.width) || '0') || 0;
+    if (c > cur) show(c);
+  }
+  setInterval(poll, 250);
+  function finish(){
+    if (finished) return; finished = true;
+    show(90);
+    var tip = document.getElementById('bootTip');
+    if (tip) tip.textContent = '加载完成';
+    var boot = document.getElementById('boot');
+    setTimeout(function(){
+      show(100);
+      if (boot){
+        boot.className += ' boot-hide';
+        setTimeout(function(){ if (boot.parentNode) boot.parentNode.removeChild(boot); }, 480);
+      }
+      try { localStorage.setItem('cw_boot_seen','1'); } catch(_) {}
+    }, 120);
+  }
+  var minAt = Date.now() + (seen ? 900 : 7000);
+  function tryFinish(){
+    if (finished) return;
+    if (domReady && Date.now() >= minAt) finish();
+  }
+  if (!domReady){
+    document.addEventListener('DOMContentLoaded', function(){ domReady = true; tryFinish(); });
+  } else { tryFinish(); }
+  setInterval(tryFinish, 250);
+  /* 图片/网络再慢也不会无限卡住 */
+  setTimeout(function(){ if (!finished) finish(); }, 15000);
+})();
+</script>
+
 <title>传味传围 · 中国传媒大学周边美食地图</title>
 <style>
 :root{
@@ -136,7 +187,7 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
 
 /* 街区层 */
 .area{opacity:0;transform:scale(1.05);transition:opacity .55s ease .25s,transform 1s cubic-bezier(.34,.02,.2,1) .2s;pointer-events:none;visibility:hidden}
-.canvas.drill .area{opacity:1;transform:scale(1);pointer-events:auto;visibility:visible}
+.canvas.drill .area{opacity:1;transform:scale(1)!important;pointer-events:auto;visibility:visible;top:var(--areaTop,0px);height:calc(100% - var(--areaTop,0px) - 10px)}
 #districtSvg{opacity:0;transform:scale(1.06);transition:opacity .5s ease .2s,transform .95s cubic-bezier(.34,.02,.2,1) .15s;pointer-events:none;visibility:hidden}
 .canvas.district .city{transform:scale(1.45);opacity:0;pointer-events:none}
 .canvas.district #districtSvg{opacity:1;transform:scale(1);pointer-events:auto;visibility:visible}
@@ -209,6 +260,8 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
 .backbtn:hover{background:#3A739F;color:#FFFFFF;box-shadow:0 2px 8px rgba(15,42,63,.26)}
 .map-title{font-size:13px;font-weight:600;letter-spacing:.4px}
 .map-note{font-size:11.5px;color:var(--ink2)}
+.area-note{display:none;font-size:11px;color:#5F829C;letter-spacing:.2px;border-left:1px solid rgba(47,109,246,.22);padding-left:10px;white-space:nowrap}
+.area-note.show{display:inline-block}
 .stamp{position:absolute;right:16px;top:16px;font-size:11px;color:#5F829C;letter-spacing:.8px;z-index:4;pointer-events:none}
 .legend{
   position:absolute;left:16px;bottom:14px;right:auto;z-index:5;
@@ -520,6 +573,8 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
   .backbtn,.viewbtn{font-size:11.5px;padding:5px 9px;border-radius:9px}
   .map-title{font-size:11.5px;font-weight:600}
   .map-note{display:none}
+  .area-note{display:none;flex-basis:100%;border-left:0;padding-left:0;font-size:10.5px;letter-spacing:0;color:#7E9BB2;white-space:normal;line-height:1.35}
+  .area-note.show{display:block}
   .stamp{left:10px;bottom:10px;right:auto;top:auto;font-size:9px;padding:3px 7px;border-radius:8px;pointer-events:none}
 
   .side{position:fixed;left:0;right:0;bottom:0;z-index:45;height:var(--dr,96px);
@@ -688,15 +743,12 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
     <section class="map">
       <div class="deco deco-tl"><svg viewBox="0 0 356 150" aria-hidden="true">
       <path class="cl-body" d="M28 108 C8 108 2 86 22 78 C18 52 46 38 64 52 C70 28 106 24 120 46 C134 22 168 30 174 52 C196 44 216 66 202 84 C214 96 202 106 188 104 Z"/>
-      <path class="cl-body cl-tail" d="M186 104 C230 112 270 108 296 94 C304 90 310 88 312 92 C302 104 284 114 244 120 C214 124 196 120 186 118 Z"/>
       <g class="cl-curl">
         <path d="M44 82 a14 14 0 1 1 20 -10 a9 9 0 1 1 -12 8"/>
         <path d="M104 74 a16 16 0 1 1 22 -12 a10 10 0 1 1 -13 9"/>
         <path d="M164 84 a12 12 0 1 1 17 -9 a8 8 0 1 1 -10 7"/>
-        <path d="M246 104 a10 10 0 1 1 14 -8 a7 7 0 1 1 -9 6"/>
       </g>
       <path class="cl-wisp" d="M6 128 C26 122 44 122 58 128"/>
-      <path class="cl-wisp" d="M318 44 C336 50 350 62 352 76"/>
       <circle class="cl-dot" cx="150" cy="96" r="3"/>
       <circle class="cl-dot" cx="82" cy="94" r="2.2"/>
     </svg></div>
@@ -839,6 +891,7 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
           <button class="viewbtn" id="btnResetView">看全图</button>
       <span class="map-title" id="mapTitle">北京市域 · 16 区（示意）</span>
       <span class="map-note" id="mapNote">滚轮缩放 · 拖动 · 点击朝阳区进入</span>
+      <span class="area-note" id="areaNote"></span>
         </div>
         <div class="stamp" id="mapStamp">示意图 · 非测绘图</div>
 
@@ -929,31 +982,31 @@ const NS = 'http://www.w3.org/2000/svg';
 var CAMPUS_ITEMS = [];   /* 校内档口列表（在 CXD 定义后填充） */
 const POIS = [
   {id:'p01',name:'伍辣辣江西小炒(传媒大学店)',cat:'江西菜',area:'校外',zone:'传媒大学',walk:5,walkM:352,price:55,rating:4.4,taste:4.4,env:4.4,srv:4.4,reviews:100,revText:'100+',lng:116.55388,lat:39.91212,near:true,
-   hours:'10:30-22:00',transit:'距校门步行330m，需要4分钟',sig:'传媒大学美食热门榜·第5名',reason:'营业 10:30-22:00 · 距校门步行330m，需要4分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
+   hours:'10:30-22:00',transit:'距西门步行330m，需要4分钟',sig:'传媒大学美食热门榜·第5名',reason:'营业 10:30-22:00 · 距西门步行330m，需要4分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p02',name:'五道双马·双马餐厅(中传国交店)',cat:'快餐简餐',area:'校外',zone:'定福庄',walk:5,walkM:354,price:48,rating:4.3,taste:4.3,env:4.4,srv:4.4,reviews:1000,revText:'1000+',lng:116.55402,lat:39.91209,near:true,
-   hours:'10:30-22:00',transit:'距校门步行320m，需要4分钟',sig:'定福庄美食销量榜·第1名',reason:'营业 10:30-22:00 · 距校门步行320m，需要4分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
+   hours:'10:30-22:00',transit:'距西门步行320m，需要4分钟',sig:'定福庄美食销量榜·第1名',reason:'营业 10:30-22:00 · 距西门步行320m，需要4分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p03',name:'港味堂(传媒大学店)',cat:'小吃',area:'校外',zone:'定福庄',walk:5,walkM:389,price:33,rating:4.1,taste:4.2,env:3.8,srv:3.8,reviews:100,revText:'100+',lng:116.55426,lat:39.91267,near:true,
-   hours:'09:30-23:00',transit:'距校门步行360m，需要4分钟',sig:'定福庄小吃快餐热门榜·第2名',reason:'营业 09:30-23:00 · 收录 10年 · 距校门步行360m，需要4分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
+   hours:'09:30-23:00',transit:'距西门步行360m，需要4分钟',sig:'定福庄小吃快餐热门榜·第2名',reason:'营业 09:30-23:00 · 收录 10年 · 距西门步行360m，需要4分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p04',name:'贺婆婆成都砂锅(传媒大学店)',cat:'川菜馆',area:'校外',zone:'传媒大学',walk:6,walkM:419,price:41,rating:3.9,taste:4.0,env:4.1,srv:3.9,reviews:100,revText:'100+',lng:116.55434,lat:39.91296,near:true,
-   hours:'11:00-23:00',transit:'距校门步行500m，需要6分钟',sig:'传媒大学美食销量榜·第1名',reason:'营业 11:00-23:00 · 距校门步行500m，需要6分钟',sources:['大众点评'],date:'2026-11-29',approx:true},
+   hours:'11:00-23:00',transit:'距西门步行500m，需要6分钟',sig:'传媒大学美食销量榜·第1名',reason:'营业 11:00-23:00 · 距西门步行500m，需要6分钟',sources:['大众点评'],date:'2026-11-29',approx:true},
   {id:'p05',name:'小四川家常菜(定福庄东街店)',cat:'川菜馆',area:'校外',zone:'传媒大学',walk:6,walkM:429,price:48,rating:3.7,taste:3.8,env:3.6,srv:3.7,reviews:100,revText:'100+',lng:116.55419,lat:39.91300,near:true,
-   hours:'11:00-23:00',transit:'距校门步行400m，需要5分钟',sig:'传媒大学川菜热门榜·第5名',reason:'营业 11:00-23:00 · 收录 15年 · 距校门步行400m，需要5分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
+   hours:'11:00-23:00',transit:'距西门步行400m，需要5分钟',sig:'传媒大学川菜热门榜·第5名',reason:'营业 11:00-23:00 · 收录 15年 · 距西门步行400m，需要5分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p06',name:'席氏肉夹馍(传媒大学店)',cat:'小吃快餐',area:'校外',zone:'传媒大学',walk:6,walkM:447,price:13,rating:4.3,taste:4.4,env:4.0,srv:4.1,reviews:100,revText:'100+',lng:116.55398,lat:39.91285,near:true,
-   hours:'暂停营业',transit:'距校门步行450m，需要6分钟',sig:'小吃快餐',reason:'营业 暂停营业 · 距校门步行450m，需要6分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
+   hours:'暂停营业',transit:'距西门步行450m，需要6分钟',sig:'小吃快餐',reason:'营业 暂停营业 · 距西门步行450m，需要6分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p07',name:'花腰餐吧Bistro烧烤 泰味(传媒大学店)',cat:'烧烤烤串',area:'校外',zone:'传媒大学',walk:6,walkM:462,price:35,rating:4.0,taste:4.0,env:4.0,srv:4.0,reviews:1000,revText:'1000+',lng:116.55380,lat:39.91285,near:true,
-   hours:'10:00-次日02:00',transit:'距校门步行430m，需要5分钟',sig:'传媒大学烧烤烤串热门榜·第1名',reason:'营业 10:00-次日02:00 · 收录 19年 · 距校门步行430m，需要5分钟',sources:['大众点评'],date:'2026-11-29',approx:true},
+   hours:'10:00-次日02:00',transit:'距西门步行430m，需要5分钟',sig:'传媒大学烧烤烤串热门榜·第1名',reason:'营业 10:00-次日02:00 · 收录 19年 · 距西门步行430m，需要5分钟',sources:['大众点评'],date:'2026-11-29',approx:true},
   {id:'p08',name:'小滇娘·山野云南菜Bistro鲜菌/火锅(传媒大学店)',cat:'特色菜',area:'校外',zone:'传媒大学',walk:6,walkM:462,price:50,rating:4.3,taste:4.3,env:4.3,srv:4.3,reviews:1000,revText:'1000+',lng:116.55380,lat:39.91285,near:true,
-   hours:'10:30-21:30',transit:'距校门步行410m，需要5分钟',sig:'传媒大学美食热门榜·第7名',reason:'营业 10:30-21:30 · 收录 3年 · 距校门步行410m，需要5分钟',sources:['大众点评'],date:'2026-11-29',approx:true},
+   hours:'10:30-21:30',transit:'距西门步行410m，需要5分钟',sig:'传媒大学美食热门榜·第7名',reason:'营业 10:30-21:30 · 收录 3年 · 距西门步行410m，需要5分钟',sources:['大众点评'],date:'2026-11-29',approx:true},
   {id:'p09',name:'橦橦小马扎烧烤(传媒大学店)',cat:'烤串',area:'校外',zone:'定福庄',walk:7,walkM:502,price:79,rating:3.9,taste:4.0,env:4.0,srv:4.0,reviews:1000,revText:'1000+',lng:116.55584,lat:39.91556,near:true,
-   hours:'17:00-次日02:00',transit:'距校门步行530m，需要7分钟',sig:'定福庄烧烤烤串销量榜·第3名',reason:'营业 17:00-次日02:00 · 收录 6年 · 距校门步行530m，需要7分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
+   hours:'17:00-次日02:00',transit:'距西门步行530m，需要7分钟',sig:'定福庄烧烤烤串销量榜·第3名',reason:'营业 17:00-次日02:00 · 收录 6年 · 距西门步行530m，需要7分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p10',name:'玉林烤鸭店(定福庄店)',cat:'烤鸭',area:'校外',zone:'定福庄',walk:11,walkM:818,price:97,rating:4.3,taste:4.3,env:4.4,srv:4.4,reviews:1000,revText:'1000+',lng:116.55088,lat:39.91367,near:true,
-   hours:'10:00-21:00',transit:'距校门步行930m，需要13分钟',sig:'定福庄美食打卡人气榜·第4名',reason:'营业 10:00-21:00 · 收录 15年 · 距校门步行930m，需要13分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
+   hours:'10:00-21:00',transit:'距西门步行930m，需要13分钟',sig:'定福庄美食打卡人气榜·第4名',reason:'营业 10:00-21:00 · 收录 15年 · 距西门步行930m，需要13分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p11',name:'山城小馆',cat:'川菜馆',area:'校外',zone:'定福庄',walk:12,walkM:921,price:54,rating:4.4,taste:4.4,env:4.0,srv:4.3,reviews:100,revText:'100+',lng:116.55165,lat:39.91556,near:true,
-   hours:'10:00-24:00',transit:'距校门步行650m，需要9分钟',sig:'定福庄川菜口味榜·第4名',reason:'营业 10:00-24:00 · 距校门步行650m，需要9分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
+   hours:'10:00-24:00',transit:'距西门步行650m，需要9分钟',sig:'定福庄川菜口味榜·第4名',reason:'营业 10:00-24:00 · 距西门步行650m，需要9分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p12',name:'熊太婆·老武汉小吃(传媒大学店)',cat:'小吃',area:'校外',zone:'传媒大学',walk:13,walkM:944,price:37,rating:3.9,taste:4.0,env:3.9,srv:4.0,reviews:1000,revText:'1000+',lng:116.55132,lat:39.91006,near:true,
-   hours:'08:00-22:00',transit:'距校门步行870m，需要12分钟',sig:'传媒大学小吃快餐热门榜·第1名',reason:'营业 08:00-22:00 · 距校门步行870m，需要12分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
+   hours:'08:00-22:00',transit:'距西门步行870m，需要12分钟',sig:'传媒大学小吃快餐热门榜·第1名',reason:'营业 08:00-22:00 · 距西门步行870m，需要12分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p13',name:'苏老三蒙古羊杂·羊肉烧麦(传媒大学店)',cat:'内蒙菜',area:'校外',zone:'定福庄',walk:13,walkM:973,price:54,rating:4.6,taste:4.7,env:4.3,srv:4.4,reviews:1000,revText:'1000+',lng:116.55104,lat:39.91551,near:true,
-   hours:'10:00-15:00,16:30-22:30',transit:'距校门步行720m，需要10分钟',sig:'朝阳区内蒙菜口味榜·第4名',reason:'营业 10:00-15:00,16:30-22:30 · 收录 13年 · 距校门步行720m，需要10分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
+   hours:'10:00-15:00,16:30-22:30',transit:'距西门步行720m，需要10分钟',sig:'朝阳区内蒙菜口味榜·第4名',reason:'营业 10:00-15:00,16:30-22:30 · 收录 13年 · 距西门步行720m，需要10分钟',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p14',name:'馥天下烤鸭(传媒大学店)',cat:'烤鸭',area:'校外',zone:'传媒大学',walk:14,walkM:1038,price:93,rating:4.6,taste:4.4,env:4.7,srv:4.6,reviews:100,revText:'100+',lng:116.55090,lat:39.90806,near:true,
    hours:'10:00-21:30',transit:'距地铁传媒大学站A西北口步行430m',sig:'传媒大学美食好评榜·第1名',reason:'营业 10:00-21:30 · 距地铁传媒大学站A西北口步行430m',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p15',name:'东北大盘菜(定福庄店)',cat:'东北菜',area:'校外',zone:'定福庄',walk:17,walkM:1248,price:64,rating:4.1,taste:4.1,env:3.9,srv:4.0,reviews:1000,revText:'1000+',lng:116.55362,lat:39.92038,near:true,
@@ -1027,7 +1080,7 @@ const POIS = [
   {id:'p49',name:'湘极了·有料粉面馆(华堂·新辰汇店)',cat:'粉面馆',area:'校外',zone:'亚运村商圈',walk:236,walkM:17682,price:24,rating:4.0,taste:4.0,env:4.0,srv:3.9,reviews:100,revText:'100+',lng:116.42069,lat:39.98800,near:false,
    hours:'10:00-22:00',transit:'距地铁5号线惠新西街北口站B东北口步行240m',sig:'粉面馆',reason:'营业 10:00-22:00 · 距地铁5号线惠新西街北口站B东北口步行240m',sources:['大众点评'],date:'2026-11-29',approx:false},
   {id:'p50',name:'麦当劳(定福庄东街餐厅)',cat:'西式快餐',area:'校外',zone:'定福庄',walk:6,walkM:420,price:null,rating:null,taste:null,env:null,srv:null,reviews:null,revText:null,lng:116.55430,lat:39.91125,near:true,
-   hours:'07:00-23:00',transit:'定福庄东街7号院2号楼 · 中蓝旁，距校门步行约6分钟',sig:'西式快餐 · 中蓝旁',reason:'营业 07:00-23:00 · 定福庄东街7号院2号楼 · 中蓝旁',sources:['门店实拍'],date:'2026-12-03',approx:false},
+   hours:'07:00-23:00',transit:'定福庄东街7号院2号楼 · 中蓝旁，距西门步行约6分钟',sig:'西式快餐 · 中蓝旁',reason:'营业 07:00-23:00 · 定福庄东街7号院2号楼 · 中蓝旁',sources:['门店实拍'],date:'2026-12-03',approx:false},
 ];
 
 /* ---------- 基础工具 ---------- */
@@ -1554,11 +1607,20 @@ function renderDistrictPois(){
   });
   citySvg.insertBefore(layerGlow, layerEdge);
 })();
+/* 街区层起点对齐到顶部工具条下沿，随工具条高度自动变化 */
+function syncAreaTop(){
+  const head = document.querySelector('.map-head');
+  const card = areaSvg.closest('section') || areaSvg.parentElement;
+  if (!head || !card) return;
+  const v = Math.max(0, head.getBoundingClientRect().bottom - card.getBoundingClientRect().top + 10);
+  document.documentElement.style.setProperty('--areaTop', v.toFixed(0) + 'px');
+}
 function setVB(x, y, w){
   vb.w = Math.min(Math.max(w, 1000 / MAXZ), 1250);   /* 允许缩到整图外留白 */
   vb.h = vb.w * 0.7;
   vb.x = clampAxis(x, 0, vb.w, 1000);
   vb.y = clampAxis(y, 0, vb.h, 700);
+  /* 看全图：地图区已由 CSS 让开顶部工具条，这里只写常规 viewBox */
   areaSvg.setAttribute('viewBox', vb.x.toFixed(1) + ' ' + vb.y.toFixed(1) + ' ' + vb.w.toFixed(1) + ' ' + vb.h.toFixed(1));
   if (typeof areaFitMode === 'function') areaSvg.setAttribute('preserveAspectRatio', areaFitMode());
   if (view === 'area') campusZoomLabel();
@@ -1683,6 +1745,7 @@ function showDistrict(){
     $('#mapTitle').textContent = '朝阳区 · 全区 ' + POIS.length + ' 家';
     $('#mapStamp').textContent = '底图 © 高德地图 · 非导航用';
     $('#mapNote').textContent = '点水滴看详情 · 点「定福庄」进入街区层';
+    $('#areaNote').classList.remove('show');
     renderDistrictPois();
     renderList();
   }, 360);
@@ -1700,8 +1763,14 @@ function drill(){
     $('#mapTitle').textContent = '朝阳区 · 定福庄片区';
     $('#mapStamp').textContent = '底图 © 高德地图 · 非导航用';
     $('#mapNote').textContent = '拖动 · 滚轮缩放 · 双击放大 · 点水滴看详情';
+    const _nc = POIS.filter(p => p.near).length, _na = POIS.length;
+    $('#areaNote').textContent = '定福庄核心区 ' + _nc + ' 家校外店 · 全部 ' + _na + ' 家见「朝阳区」层';
+    $('#areaNote').classList.add('show');
     renderList();
     renderCampusPois();
+    /* 入场动画结束后按稳定布局校准一次 */
+    resetView();
+    setTimeout(() => { syncAreaTop(); if (view === 'area') setVB(vb.x, vb.y, vb.w); }, 1650);
     setTimeout(campusZoomLabel, 620);
     setTimeout(() => lightPois(true), 620);
   }, 380);
@@ -1716,6 +1785,7 @@ function goBack(){
     $('#mapTitle').textContent = '朝阳区 · 全区 ' + POIS.length + ' 家';
     $('#mapStamp').textContent = '底图 © 高德地图 · 非导航用';
     $('#mapNote').textContent = '点水滴看详情 · 点「定福庄」进入街区层';
+    $('#areaNote').classList.remove('show');
     renderList();
     select(null);
     return;
@@ -1728,6 +1798,7 @@ function goBack(){
     $('#mapTitle').textContent = '北京市域 · 16 区（示意）';
     $('#mapStamp').textContent = '示意图 · 非测绘图';
     $('#mapNote').textContent = '滚轮缩放 · 拖动 · 点击朝阳区进入';
+    $('#areaNote').classList.remove('show');
     renderList();
     select(null);
     setTimeout(() => canvas.classList.remove('fade'), 420);
@@ -1765,9 +1836,9 @@ function select(id, fly){
 }
 
 function routeText(p){
-  const bits = ['从校门步行约 ' + (p.walkM != null ? p.walkM + ' 米，' : '') + p.walk + ' 分钟'];
+  const bits = ['从西门步行约 ' + (p.walkM != null ? p.walkM + ' 米，' : '') + p.walk + ' 分钟'];
   const t = p.transit || '';
-  if (t && !/距您|距校门步行/.test(t) && /地铁|公交|驾车|站/.test(t)) bits.push(t);
+  if (t && !/距您|距西门步行/.test(t) && /地铁|公交|驾车|站/.test(t)) bits.push(t);
   return bits.join(' · ');
 }
 
@@ -2349,6 +2420,9 @@ function applyMobileMapFit(){
   const m = isMobile();
   /* 街区层是核心交互层：竖屏铺满，但看全图时优先整图可见 */
   areaSvg.setAttribute('preserveAspectRatio', areaFitMode());
+  syncAreaTop();
+  /* 桌面/手机视口切换时重绘一次，保证「看全图」的留白策略跟着变 */
+  if (typeof view !== 'undefined' && view === 'area' && typeof vb !== 'undefined' && vb.w >= 995) setVB(vb.x, vb.y, vb.w);
   distSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   citySvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   if (typeof view !== 'undefined' && view === 'area') setTimeout(campusZoomLabel, 80);
@@ -2831,34 +2905,6 @@ cpStage.addEventListener('pointermove', e=>{
 });
 ['pointerup','pointercancel'].forEach(t => cpStage.addEventListener(t, e => cpPts.delete(e.pointerId)));
 window.addEventListener('resize', ()=>{ if (cpMask.classList.contains('show')) cpApply(); });
-
-/* 启动进度条（真实加载完成后补满并淡出） */
-(function(){
-  const boot=$('#boot'), fill=$('#bootFill'), tip=$('#bootTip');
-  if(!boot) return;
-  let seen=false;
-  try{ seen = localStorage.getItem('cw_boot_seen')==='1'; }catch(_){}
-  let p=0, done=false;
-  const target = seen ? 96 : 90;
-  tip.textContent = seen ? '正在载入…' : '初次进入加载时间较长，请稍候… 0%';
-  const tick=setInterval(function(){
-    if(done || p>=target) return;
-    p=Math.min(target, p + Math.random()*7 + 3);
-    fill.style.width=p.toFixed(0)+'%';
-    if(!seen) tip.textContent='初次进入加载时间较长，请稍候… '+Math.round(p)+'%';
-  },90);
-  function finish(){
-    if(done) return; done=true; clearInterval(tick);
-    fill.style.width='100%'; tip.textContent='加载完成';
-    setTimeout(function(){
-      boot.classList.add('boot-hide');
-      setTimeout(function(){ if(boot.parentNode) boot.parentNode.removeChild(boot); },520);
-    }, seen?60:200);
-    try{ localStorage.setItem('cw_boot_seen','1'); }catch(_){}
-  }
-  if(document.readyState==='complete') setTimeout(finish, seen?160:700);
-  else window.addEventListener('load', function(){ setTimeout(finish, seen?160:700); });
-})();
 
 /* 手机端：二维码卡片可折叠（桌面端始终展开） */
 (function(){
