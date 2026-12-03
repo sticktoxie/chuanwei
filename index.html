@@ -114,7 +114,7 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
   gap:14px;padding:0 22px 96px;position:relative;
 }
 .map{position:relative;border-radius:22px;overflow:hidden;background:var(--map);box-shadow:var(--shadow)}
-.canvas{position:absolute;top:0;left:0;right:0;bottom:0}
+.canvas{position:absolute;top:0;left:0;right:0;bottom:0;touch-action:none}
 .layer{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
 
 /* 北京分区层 */
@@ -209,7 +209,7 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
 .backbtn:hover{background:#3A739F;color:#FFFFFF;box-shadow:0 2px 8px rgba(15,42,63,.26)}
 .map-title{font-size:13px;font-weight:600;letter-spacing:.4px}
 .map-note{font-size:11.5px;color:var(--ink2)}
-.stamp{position:absolute;right:16px;top:16px;font-size:11px;color:#5F829C;letter-spacing:.8px;z-index:4}
+.stamp{position:absolute;right:16px;top:16px;font-size:11px;color:#5F829C;letter-spacing:.8px;z-index:4;pointer-events:none}
 .legend{
   position:absolute;left:16px;bottom:14px;right:auto;z-index:5;
   max-width:calc(100% - 32px);box-sizing:border-box;
@@ -364,7 +364,7 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
 </style>
 <style>
 /* ---------- 第四级：校内摊位置图 ---------- */
-.cp-mask{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(23,50,74,.34);
+.cp-mask{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(23,50,74,.34);touch-action:none;overscroll-behavior:contain;
   z-index:70;opacity:0;pointer-events:none;transition:opacity .28s ease;
   display:flex;align-items:center;justify-content:center}
 .cp-mask.show{opacity:1;pointer-events:auto}
@@ -387,8 +387,8 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
 .cp-sub.on{background:#2C5E86;color:#fff}
 .cp-close{margin-left:auto;border:none;background:transparent;font-size:20px;color:#5D7891;cursor:pointer;line-height:1}
 .cp-close:hover{color:#17324A}
-.cp-stage{position:absolute;top:52px;left:0;right:0;bottom:0;overflow:hidden}
-.cp-plan{position:absolute;left:50%;top:50%;transform-origin:center center;will-change:transform;
+.cp-stage{position:absolute;top:52px;left:0;right:0;bottom:0;overflow:hidden;touch-action:none}
+.cp-plan{position:absolute;left:50%;top:50%;transform-origin:center center;touch-action:none;will-change:transform;
   transition:transform .18s ease-out;cursor:grab}
 .cp-plan.dragging{cursor:grabbing;transition:none}
 .cp-floor{position:absolute;border-radius:18px}
@@ -499,7 +499,7 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
   .backbtn,.viewbtn{font-size:11.5px;padding:5px 9px;border-radius:9px}
   .map-title{font-size:11.5px;font-weight:600}
   .map-note{display:none}
-  .stamp{left:10px;bottom:10px;font-size:9px;padding:3px 7px;border-radius:8px}
+  .stamp{left:10px;bottom:10px;right:auto;top:auto;font-size:9px;padding:3px 7px;border-radius:8px;pointer-events:none}
 
   .side{position:fixed;left:0;right:0;bottom:0;z-index:45;height:var(--dr,96px);
     max-height:82vh;background:#F6FAFF;border-radius:20px 20px 0 0;
@@ -557,11 +557,11 @@ button{font-family:inherit;border:none;background:none;color:inherit;cursor:poin
   .cp-sub{font-size:11px;padding:4px 9px;white-space:nowrap}
   .cp-close{font-size:22px;padding:4px 6px}
   .cp-stage{position:relative;top:0;flex:1;min-height:0}
-  .cp-plan{top:calc(50% - 42px);transition:none}
+  .cp-plan{top:50%;transition:none}
   .cp-side{left:8px;right:8px;bottom:8px;top:auto;width:auto;padding:6px 8px;border-radius:14px;
     background:rgba(255,255,255,.94)}
   .cp-ctl{padding:6px 8px;border-radius:12px;box-shadow:none;background:transparent}
-  .cp-qr{padding:6px;margin-top:6px}
+  .cp-qr{display:none}
   .cp-qr img{width:120px}
   .cp-pick{padding:7px 10px 8px;margin-top:6px}
   .cp-pick b{font-size:11.5px}
@@ -2673,7 +2673,7 @@ function cpFit(a){
   const rad=a*Math.PI/180, W=cpCols*PLAN_S-PLAN_GAP, H=cpRows*PLAN_S-PLAN_GAP;
   const bw=Math.abs(W*Math.cos(rad))+Math.abs(H*Math.sin(rad));
   const bh=Math.abs(W*Math.sin(rad))+Math.abs(H*Math.cos(rad));
-  const padW = isMobile() ? 20 : 60, padH = isMobile() ? 160 : 110;
+  const padW = isMobile() ? 20 : 60, padH = isMobile() ? 182 : 110;
   const stageW = cpStage.clientWidth - padW, stageH = cpStage.clientHeight - padH;
   return Math.min(1.65, stageW/bw, stageH/bh);
 }
@@ -2681,7 +2681,9 @@ function cpNorm(a){ return ((a%360)+360)%360; }
 function cpNorm180(a){ return ((a+180)%360+360)%360-180; }
 function cpApply(){
   const s = cpFit(cpNorm(cpAngle)) * cpZoom;
-  cpPlan.style.transform = 'translate(calc(-50% + '+cpPX+'px), calc(-50% + '+cpPY+'px)) rotate('+cpAngle+'deg) scale('+s+')';
+  const cpSideEl = document.querySelector('.cp-side');
+  const cpBand = isMobile() && cpSideEl ? cpSideEl.offsetHeight : 0;
+  cpPlan.style.transform = 'translate(calc(-50% + '+cpPX+'px), calc(-50% + '+(cpPY - cpBand/2)+'px)) rotate('+cpAngle+'deg) scale('+s+')';
   cpLabels.forEach(l => l.style.transform = 'rotate('+(-cpAngle)+'deg)');
   document.querySelectorAll('#cpPlan .cp-deco img').forEach(im => im.style.transform = 'rotate('+(-cpAngle)+'deg)');
   const shown = cpNorm180(cpAngle);
@@ -2735,8 +2737,8 @@ $('#cpAngle').addEventListener('input', e=>{
   const target=+e.target.value, k=Math.round((cpAngle-target)/360);
   cpAngle=target+k*360; cpApply();
 });
-$('#cpZoomIn').addEventListener('click', ()=>{cpZoom=Math.min(3.2,cpZoom*1.22);cpApply();});
-$('#cpZoomOut').addEventListener('click', ()=>{cpZoom=Math.max(.6,cpZoom/1.22);cpApply();});
+$('#cpZoomIn').addEventListener('click', ()=>{cpZoom=Math.min(4,cpZoom*1.22);cpApply();});
+$('#cpZoomOut').addEventListener('click', ()=>{cpZoom=Math.max(.45,cpZoom/1.22);cpApply();});
 $('#cpRotL').addEventListener('click', ()=>{cpAngle-=90;cpApply();});
 $('#cpRotR').addEventListener('click', ()=>{cpAngle+=90;cpApply();});
 $('#cpReset').addEventListener('click', ()=>{cpAngle=0;cpZoom=1;cpPX=0;cpPY=0;cpApply();});
@@ -2752,7 +2754,7 @@ cpPlan.addEventListener('pointerup', ()=>{cpDrag=null;cpMoved=false;cpPlan.class
 cpPlan.addEventListener('pointercancel', ()=>{cpDrag=null;cpMoved=false;cpPlan.classList.remove('dragging');});
 cpStage.addEventListener('wheel', e=>{
   e.preventDefault();
-  cpZoom=Math.min(3.2,Math.max(.6,cpZoom*(e.deltaY<0?1.1:.91))); cpApply();
+  cpZoom=Math.min(4,Math.max(.45,cpZoom*(e.deltaY<0?1.1:.91))); cpApply();
 },{passive:false});
 /* 摊位置图双指缩放 */
 const cpPts = new Map();
@@ -2774,7 +2776,7 @@ cpStage.addEventListener('pointermove', e=>{
   const d0 = Math.hypot(before[0].x - before[1].x, before[0].y - before[1].y);
   const d1 = Math.hypot(now[0].x - now[1].x, now[0].y - now[1].y);
   if (!d0 || !d1) return;
-  cpZoom = Math.min(3.2, Math.max(.6, cpZoom * (d0 / d1)));
+  cpZoom = Math.min(4, Math.max(.45, cpZoom * (d1 / d0)));
   cpApply();
 });
 ['pointerup','pointercancel'].forEach(t => cpStage.addEventListener(t, e => cpPts.delete(e.pointerId)));
